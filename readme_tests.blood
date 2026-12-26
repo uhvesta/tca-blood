@@ -1,0 +1,35 @@
+/// The README's example, kept compiling.
+namespace tca.readme
+
+@derive(Eq, Show) enum Action { Load, Loaded(str), Typed(str) }
+@derive(Eq, Show) enum Request { Fetch, Search(str) }
+@derive(Eq, Show) struct Page { text: str = "", loading: bool = false }
+
+priv fn reduce(mut s: Page, move a: Action, mut fx: tca.Effect<Action, Request>) {
+    match move a {
+        .Load => { s.loading = true; fx.run(.Fetch) }
+        .Loaded(text) => { s.text = move text; s.loading = false }
+        // A later one with the same name takes its place.
+        .Typed(text) => fx.debounce("search", 300_000_000, .Search(move text))
+    }
+}
+
+test "loading a page" {
+    let t = tca.TestStore.new<Page, Action, Request>(Page {}, reduce)
+    t.send(.Load) { mut s => s.loading = true }?
+    t.requested(.Fetch)?
+    t.send(.Loaded("hello")) { mut s => { s.text = "hello"; s.loading = false } }?
+    t.finish()?
+}
+
+test "the driver performs what is due" {
+    let store = tca.Store.new<Page, Action, Request>(Page {}, reduce)
+    store.send(.Load)
+    while store.next_request(0) is .Some(r) {
+        match r {
+            .Fetch => store.send(.Loaded("from the network"))
+            .Search(_) => ()
+        }
+    }
+    assert store.state.text == "from the network"
+}

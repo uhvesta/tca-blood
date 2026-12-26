@@ -1,0 +1,7 @@
+/// `tca`: The Composable Architecture for Blood. State, actions, reducers and effects as data.
+Package {
+    name: "tca"
+    version: "0.1.0"
+    toolchain: "0.0.23"
+    caps: []
+}
